@@ -9,10 +9,7 @@ import type {
 } from "@/features/stations/api";
 
 export type CanonicalReportType =
-  | "history"
-  | "forecast"
-  | "alerts"
-  | "availability";
+  "history" | "forecast" | "alerts" | "availability";
 
 export type ReportTypeOption = {
   type: CanonicalReportType;
@@ -184,10 +181,7 @@ export type AvailabilityReport = {
 };
 
 export type GeneratedReport =
-  | HistoryReport
-  | ForecastReport
-  | AlertsReport
-  | AvailabilityReport;
+  HistoryReport | ForecastReport | AlertsReport | AvailabilityReport;
 
 export type ReportSummaryMetrics = {
   totalItems: number;
@@ -615,9 +609,7 @@ export function buildReportFromTelemetry(
       report_type: "availability",
       generated_at: generatedAt,
       period: { from: defaultFrom, to: defaultTo },
-      station: stationObj
-        ? { id: stationObj.id, name: stationObj.name }
-        : null,
+      station: stationObj ? { id: stationObj.id, name: stationObj.name } : null,
       property: propertyObj
         ? { id: propertyObj.id, name: propertyObj.name }
         : null,

@@ -180,9 +180,7 @@ describe("ReportTypeSelector", () => {
     fireEvent.click(screen.getByText("Relatório de Alertas e Ocorrências"));
     expect(onSelectType).toHaveBeenCalledWith("alerts");
 
-    fireEvent.click(
-      screen.getByText("Disponibilidade e Saúde das Estações"),
-    );
+    fireEvent.click(screen.getByText("Disponibilidade e Saúde das Estações"));
     expect(onSelectType).toHaveBeenCalledWith("availability");
   });
 });
