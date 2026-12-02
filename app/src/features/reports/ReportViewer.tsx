@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CloudSun,
   FileSpreadsheet,
+  HeartPulse,
   History,
   ShieldAlert,
 } from "lucide-react";
@@ -17,10 +18,12 @@ import { Table, Td, Th, Tr } from "@/components/ui/Table";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import {
   type AlertsReport,
+  type AvailabilityReport,
   type CanonicalReportType,
   type ForecastReport,
   type GeneratedReport,
   type HistoryReport,
+  type StationAvailabilityStatus,
   computeReportSummaryMetrics,
   getReportTypeOption,
   isReportEmpty,
@@ -299,6 +302,118 @@ function AlertsReportContent({ report }: { report: AlertsReport }) {
   );
 }
 
+function getAvailabilityStatusTone(
+  status: StationAvailabilityStatus,
+): "ok" | "warn" | "danger" {
+  if (status === "Online") return "ok";
+  if (status === "Com alerta") return "warn";
+  return "danger";
+}
+
+function formatDurationMinutes(minutes: number): string {
+  if (!Number.isFinite(minutes) || minutes <= 0) return "0 min";
+  if (minutes >= 60) {
+    const hours = Math.floor(minutes / 60);
+    const rem = Math.round(minutes % 60);
+    return rem > 0 ? `${hours}h ${rem}m` : `${hours}h`;
+  }
+  return `${Math.round(minutes)} min`;
+}
+
+function AvailabilityReportContent({ report }: { report: AvailabilityReport }) {
+  return (
+    <Card>
+      <CardHeader
+        title="Disponibilidade e Saúde por Estação"
+        description="Consolidação do tempo e percentual operacional (Online, Offline, Com Alerta), leituras, ocorrências e última comunicação."
+        icon={<HeartPulse className="size-4" />}
+        action={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge tone="ok">{report.summary.online_stations} Online</Badge>
+            <Badge tone="warn">
+              {report.summary.alert_stations} Com alerta
+            </Badge>
+            <Badge tone="danger">
+              {report.summary.offline_stations} Offline
+            </Badge>
+          </div>
+        }
+      />
+      <div className="mt-4">
+        <Table aria-label="Disponibilidade e saúde das estações">
+          <thead>
+            <tr>
+              <Th>Estação</Th>
+              <Th>Propriedade</Th>
+              <Th>Status Atual</Th>
+              <Th>Online</Th>
+              <Th>Offline</Th>
+              <Th>Com Alerta</Th>
+              <Th>Leituras</Th>
+              <Th>Ocorrências / Falhas</Th>
+              <Th>Última Comunicação</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.stations.map((station) => (
+              <Tr key={station.station_id}>
+                <Td className="font-medium text-ink">{station.station_name}</Td>
+                <Td className="text-muted">{station.property_name}</Td>
+                <Td>
+                  <Badge
+                    tone={getAvailabilityStatusTone(station.current_status)}
+                    dot
+                    pulse={station.current_status !== "Online"}
+                  >
+                    {station.current_status}
+                  </Badge>
+                </Td>
+                <Td className="font-mono text-xs tabular-nums text-ink">
+                  <div>{station.online_percentage.toFixed(1)}%</div>
+                  <div className="text-[11px] text-faint">
+                    {formatDurationMinutes(station.online_minutes)}
+                  </div>
+                </Td>
+                <Td className="font-mono text-xs tabular-nums text-muted">
+                  <div>{station.offline_percentage.toFixed(1)}%</div>
+                  <div className="text-[11px] text-faint">
+                    {formatDurationMinutes(station.offline_minutes)}
+                  </div>
+                </Td>
+                <Td className="font-mono text-xs tabular-nums text-muted">
+                  <div>{station.alert_percentage.toFixed(1)}%</div>
+                  <div className="text-[11px] text-faint">
+                    {formatDurationMinutes(station.alert_minutes)}
+                  </div>
+                </Td>
+                <Td className="font-mono tabular-nums text-ink">
+                  {station.total_readings}
+                </Td>
+                <Td className="font-mono tabular-nums text-ink">
+                  <span
+                    className={
+                      station.total_occurrences > 0
+                        ? "font-semibold text-danger-600"
+                        : "text-muted"
+                    }
+                  >
+                    {station.total_occurrences}
+                  </span>
+                </Td>
+                <Td className="font-mono text-xs tabular-nums text-muted">
+                  {station.last_communication_at
+                    ? formatDateTime(station.last_communication_at)
+                    : "Sem comunicação"}
+                </Td>
+              </Tr>
+            ))}
+          </tbody>
+        </Table>
+      </div>
+    </Card>
+  );
+}
+
 export function ReportViewer({
   reportType,
   report,
@@ -395,6 +510,9 @@ export function ReportViewer({
       )}
       {report.report_type === "alerts" && (
         <AlertsReportContent report={report} />
+      )}
+      {report.report_type === "availability" && (
+        <AvailabilityReportContent report={report} />
       )}
     </div>
   );

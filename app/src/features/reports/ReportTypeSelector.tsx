@@ -1,6 +1,12 @@
 "use client";
 
-import { BellRing, CloudSun, History, type LucideIcon } from "lucide-react";
+import {
+  BellRing,
+  CloudSun,
+  HeartPulse,
+  History,
+  type LucideIcon,
+} from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/cn";
@@ -14,6 +20,7 @@ const REPORT_ICONS: Record<CanonicalReportType, LucideIcon> = {
   history: History,
   forecast: CloudSun,
   alerts: BellRing,
+  availability: HeartPulse,
 };
 
 export type ReportTypeSelectorProps = {
@@ -31,7 +38,7 @@ export function ReportTypeSelector({
     <div
       role="radiogroup"
       aria-label="Tipo de relatório meteorológico"
-      className="grid gap-3.5 md:grid-cols-3"
+      className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-4"
     >
       {options.map((option) => {
         const Icon = REPORT_ICONS[option.type];

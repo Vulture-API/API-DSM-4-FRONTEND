@@ -168,16 +168,20 @@ describe("ReportTypeSelector", () => {
     );
 
     const radios = screen.getAllByRole("radio");
-    expect(radios).toHaveLength(3);
+    expect(radios).toHaveLength(4);
     expect(radios[0]).toHaveAttribute("aria-checked", "true");
     expect(radios[1]).toHaveAttribute("aria-checked", "false");
     expect(radios[2]).toHaveAttribute("aria-checked", "false");
+    expect(radios[3]).toHaveAttribute("aria-checked", "false");
 
     fireEvent.click(screen.getByText("Relatório de Previsão Meteorológica"));
     expect(onSelectType).toHaveBeenCalledWith("forecast");
 
     fireEvent.click(screen.getByText("Relatório de Alertas e Ocorrências"));
     expect(onSelectType).toHaveBeenCalledWith("alerts");
+
+    fireEvent.click(screen.getByText("Disponibilidade e Saúde das Estações"));
+    expect(onSelectType).toHaveBeenCalledWith("availability");
   });
 });
 
@@ -367,5 +371,81 @@ describe("ReportViewer", () => {
     expect(
       screen.getByText("Nenhum registro encontrado para Alertas"),
     ).toBeInTheDocument();
+  });
+
+  it("exibe resumo e tabela detalhada para o relatório de Disponibilidade e Saúde das Estações", () => {
+    render(
+      <ReportViewer
+        reportType="availability"
+        isLoading={false}
+        report={{
+          report_type: "availability",
+          generated_at: "2026-10-14T12:00:00.000Z",
+          period: {
+            from: "2026-10-07T00:00:00.000Z",
+            to: "2026-10-14T23:59:59.999Z",
+          },
+          station: null,
+          property: null,
+          summary: {
+            total_stations: 2,
+            online_stations: 1,
+            offline_stations: 1,
+            alert_stations: 0,
+            avg_online_percentage: 47.5,
+            total_readings: 320,
+            total_occurrences: 2,
+          },
+          stations: [
+            {
+              station_id: 10,
+              station_name: "Estação Pomar Norte",
+              property_id: 1,
+              property_name: "Fazenda Boa Vista",
+              current_status: "Online",
+              last_communication_at: "2026-10-14T11:55:00.000Z",
+              total_readings: 320,
+              total_occurrences: 1,
+              communication_failures: 0,
+              out_of_range_occurrences: 1,
+              total_alerts: 0,
+              online_minutes: 950,
+              offline_minutes: 0,
+              alert_minutes: 50,
+              online_percentage: 95,
+              offline_percentage: 0,
+              alert_percentage: 5,
+            },
+            {
+              station_id: 11,
+              station_name: "Estação Baixada Sul",
+              property_id: 1,
+              property_name: "Fazenda Boa Vista",
+              current_status: "Offline",
+              last_communication_at: null,
+              total_readings: 0,
+              total_occurrences: 1,
+              communication_failures: 1,
+              out_of_range_occurrences: 0,
+              total_alerts: 0,
+              online_minutes: 0,
+              offline_minutes: 1000,
+              alert_minutes: 0,
+              online_percentage: 0,
+              offline_percentage: 100,
+              alert_percentage: 0,
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText("Disponibilidade e Saúde por Estação"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Estação Pomar Norte")).toBeInTheDocument();
+    expect(screen.getByText("Estação Baixada Sul")).toBeInTheDocument();
+    expect(screen.getByText("95.0%")).toBeInTheDocument();
+    expect(screen.getByText("Sem comunicação")).toBeInTheDocument();
   });
 });
