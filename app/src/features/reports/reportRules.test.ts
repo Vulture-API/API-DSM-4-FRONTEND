@@ -648,4 +648,51 @@ describe("organização e formatação dos dados por tipo de relatório", () => 
       format: "json",
     });
   });
+
+  it("suporta o quarto tipo de relatório (availability) na normalização, resumo e exportação CSV/JSON", () => {
+    expect(normalizeReportType("disponibilidade")).toBe("availability");
+    expect(normalizeReportType("saúde")).toBe("availability");
+    expect(normalizeReportType("availability")).toBe("availability");
+
+    const filters = validateReportFilters({
+      reportType: "availability",
+      propertyId: 1,
+      startDate: "09/10/2026",
+      endDate: "13/10/2026",
+    });
+    expect(filters.valid).toBe(true);
+    expect(filters.reportType).toBe("availability");
+
+    const report = buildReportFromTelemetry(filters, {
+      stations: fictionalStations,
+      properties: fictionalProperties,
+      sensors: fictionalSensors,
+      sensorTypes: fictionalSensorTypes,
+      readings: fictionalReadings,
+      forecast: null,
+      alertRules: [],
+      triggeredAlerts: [],
+    });
+
+    expect(report.report_type).toBe("availability");
+    if (report.report_type !== "availability") {
+      throw new Error("Esperado availability");
+    }
+    expect(isReportEmpty(report)).toBe(false);
+    expect(report.stations.length).toBeGreaterThan(0);
+
+    const summary = computeReportSummaryMetrics(report);
+    expect(summary.primaryMetricLabel).toBe("Estações Monitoradas");
+    expect(summary.secondaryMetricLabel).toBe("Disponibilidade Média");
+
+    const csv = buildReportCsv(report);
+    expect(csv).toContain("Status Atual");
+    expect(csv).toContain("Online (%)");
+
+    const json = JSON.parse(buildReportJson(report)) as Record<string, unknown>;
+    expect(json.report_type).toBe("availability");
+    expect(buildReportExportFilename(report, "csv")).toContain(
+      "relatorio-disponibilidade-propriedade-1-",
+    );
+  });
 });
