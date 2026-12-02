@@ -1,19 +1,11 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { defaultRoutes, mockApi, renderWithProviders } from "@/test/utils";
 import { reportsApi } from "./api";
 import { ReportsPage } from "./ReportsPage";
 import type { HistoryReport } from "./reportRules";
 
 describe("ReportsPage", () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-10-14T12:00:00.000Z"));
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
   it("carrega e alterna entre os relatórios de histórico, previsão e alertas", async () => {
     mockApi(defaultRoutes());
 

@@ -16,37 +16,17 @@ import {
   validateReportFilters,
 } from "./reportRules";
 
-const DEFAULT_PERIOD_DAYS = 7;
+const DEFAULT_START_DATE = "07/10/2026";
+const DEFAULT_END_DATE = "14/10/2026";
 const DEFAULT_DAYS = "7";
-
-function formatShortDate(date: Date): string {
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const year = date.getFullYear();
-  return `${day}/${month}/${year}`;
-}
-
-function getDefaultDateRange(): { startDate: string; endDate: string } {
-  const end = new Date();
-  const start = new Date(end);
-  start.setDate(start.getDate() - DEFAULT_PERIOD_DAYS);
-  return {
-    startDate: formatShortDate(start),
-    endDate: formatShortDate(end),
-  };
-}
 
 export function ReportsPage() {
   const { success, error: showError } = useToast();
   const [reportType, setReportType] = useState<CanonicalReportType>("history");
   const [propertyId, setPropertyId] = useState<string>("all");
   const [stationId, setStationId] = useState<string>("all");
-  const [startDate, setStartDate] = useState<string>(
-    () => getDefaultDateRange().startDate,
-  );
-  const [endDate, setEndDate] = useState<string>(
-    () => getDefaultDateRange().endDate,
-  );
+  const [startDate, setStartDate] = useState<string>(DEFAULT_START_DATE);
+  const [endDate, setEndDate] = useState<string>(DEFAULT_END_DATE);
   const [days, setDays] = useState<string>(DEFAULT_DAYS);
   const [exportingFormat, setExportingFormat] =
     useState<ReportExportFormat | null>(null);
@@ -113,13 +93,12 @@ export function ReportsPage() {
   }
 
   function handleReset() {
-    const defaults = getDefaultDateRange();
     setPropertyId("all");
     setStationId(
       reportType === "forecast" ? String(stations[0]?.id ?? "1") : "all",
     );
-    setStartDate(defaults.startDate);
-    setEndDate(defaults.endDate);
+    setStartDate(DEFAULT_START_DATE);
+    setEndDate(DEFAULT_END_DATE);
     setDays(DEFAULT_DAYS);
   }
 
