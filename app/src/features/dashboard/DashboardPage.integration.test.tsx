@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { overview } from "@/test/fixtures";
 import { defaultRoutes, mockApi, renderWithProviders } from "@/test/utils";
 
 import { DashboardPage } from "./DashboardPage";
@@ -30,6 +31,17 @@ describe("DashboardPage", () => {
     expect(
       await screen.findByText("Temperatura alta na sede"),
     ).toBeInTheDocument();
+  });
+
+  it("mostra a leitura de Temperatura do Ar no resumo da estação", async () => {
+    const readingOverview = structuredClone(overview);
+    readingOverview.stations[0]!.latest_readings[0]!.sensor_type =
+      "Temperatura do Ar";
+    mockApi({ ...defaultRoutes(), "/api/stations/overview": readingOverview });
+    renderWithProviders(<DashboardPage />);
+
+    const station = await screen.findByRole("link", { name: /^Estação Sede/ });
+    expect(within(station).getByText("24 °C")).toBeInTheDocument();
   });
 
   it("filtra estações por status e por propriedade", async () => {
