@@ -37,7 +37,7 @@ import { useCurrentReadings } from "@/features/stations/useCurrentReadings";
 import { CurrentReadingsState } from "@/features/stations/CurrentReadingsState";
 import { LastUpdate } from "@/features/stations/LastUpdate";
 
-import { currentConditions } from "./current-conditions";
+import { currentConditions, dashboardSensorType } from "./current-conditions";
 
 import { PendingAlertsCard } from "./PendingAlertsCard";
 
@@ -468,7 +468,7 @@ function StationRow({
   lastUpdate: string | null | undefined;
 }) {
   const temp = station.latest_readings.find(
-    (r) => r.sensor_type === "Temperatura",
+    (r) => dashboardSensorType(r.sensor_type) === "Temperatura",
   );
   const humidity = station.latest_readings.find(
     (r) => r.sensor_type === "Umidade",

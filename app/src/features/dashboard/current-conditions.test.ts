@@ -30,7 +30,20 @@ describe("currentConditions", () => {
   it("calcula média por estação sem dar peso extra a sensores do mesmo tipo", () => {
     const stations = [
       station(1, [reading, { ...reading, sensor_id: 11, value: 28 }]),
-      station(2, [{ ...reading, sensor_id: 20, value: 30 }]),
+      station(2, [
+        {
+          ...reading,
+          sensor_id: 20,
+          sensor_type: "Temperatura do Ar",
+          value: 30,
+        },
+        {
+          ...reading,
+          sensor_id: 21,
+          sensor_type: "Temperatura do Solo",
+          value: 9,
+        },
+      ]),
     ];
     const original = structuredClone(stations);
     expect(currentConditions(stations, now)).toEqual([

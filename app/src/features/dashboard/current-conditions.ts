@@ -11,6 +11,10 @@ const CONDITIONS = [
 /** Leitura mais velha que isso não entra na média "agora". */
 const FRESH_SECONDS = 30 * 60;
 
+export function dashboardSensorType(sensorType: string): string {
+  return sensorType === "Temperatura do Ar" ? "Temperatura" : sensorType;
+}
+
 export function currentConditions(
   stations: CurrentStation[],
   nowSeconds = Date.now() / 1000,
@@ -31,12 +35,13 @@ export function currentConditions(
         nowSeconds - reading.unix_time > FRESH_SECONDS
       )
         continue;
-      const group = localGroups.get(reading.sensor_type) ?? {
+      const type = dashboardSensorType(reading.sensor_type);
+      const group = localGroups.get(type) ?? {
         unit: reading.unit_of_measure,
         values: [],
       };
       group.values.push(reading.value);
-      localGroups.set(reading.sensor_type, group);
+      localGroups.set(type, group);
     }
     for (const [type, local] of localGroups) {
       const group = groups.get(type) ?? {
