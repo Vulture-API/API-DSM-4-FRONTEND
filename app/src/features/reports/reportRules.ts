@@ -8,7 +8,8 @@ import type {
   StationForecast,
 } from "@/features/stations/api";
 
-export type CanonicalReportType = "history" | "forecast" | "alerts";
+export type CanonicalReportType =
+  "history" | "forecast" | "alerts" | "availability";
 
 export type ReportTypeOption = {
   type: CanonicalReportType;
@@ -134,7 +135,53 @@ export type AlertsReport = {
   alerts: AlertReportItem[];
 };
 
-export type GeneratedReport = HistoryReport | ForecastReport | AlertsReport;
+export type StationAvailabilityStatus = "Online" | "Offline" | "Com alerta";
+
+export type StationAvailabilityItem = {
+  station_id: number;
+  station_name: string;
+  property_id: number;
+  property_name: string;
+  current_status: StationAvailabilityStatus;
+  last_communication_at: string | null;
+  total_readings: number;
+  total_occurrences: number;
+  communication_failures: number;
+  out_of_range_occurrences: number;
+  total_alerts: number;
+  online_minutes: number;
+  offline_minutes: number;
+  alert_minutes: number;
+  online_percentage: number;
+  offline_percentage: number;
+  alert_percentage: number;
+};
+
+export type AvailabilitySummary = {
+  total_stations: number;
+  online_stations: number;
+  offline_stations: number;
+  alert_stations: number;
+  avg_online_percentage: number;
+  total_readings: number;
+  total_occurrences: number;
+};
+
+export type AvailabilityReport = {
+  report_type: "availability";
+  generated_at: string;
+  period: {
+    from: string;
+    to: string;
+  };
+  station: { id: number; name: string } | null;
+  property: { id: number; name: string } | null;
+  summary: AvailabilitySummary;
+  stations: StationAvailabilityItem[];
+};
+
+export type GeneratedReport =
+  HistoryReport | ForecastReport | AlertsReport | AvailabilityReport;
 
 export type ReportSummaryMetrics = {
   totalItems: number;
@@ -171,6 +218,14 @@ export const REPORT_TYPE_OPTIONS: ReportTypeOption[] = [
       "Reúne alertas críticos disparados por sensor, limites violados e status de reconhecimento.",
     badgeText: "Risco e Auditoria",
   },
+  {
+    type: "availability",
+    label: "Disponibilidade e Saúde das Estações",
+    shortLabel: "Disponibilidade",
+    description:
+      "Consolida percentual de status (Online, Offline, Com Alerta), leituras recebidas, ocorrências e última comunicação.",
+    badgeText: "Saúde Operacional",
+  },
 ];
 
 const REPORT_TYPE_ALIASES: Record<string, CanonicalReportType> = {
@@ -183,6 +238,14 @@ const REPORT_TYPE_ALIASES: Record<string, CanonicalReportType> = {
   alerts: "alerts",
   alerta: "alerts",
   alertas: "alerts",
+  availability: "availability",
+  disponibilidade: "availability",
+  saude: "availability",
+  saúde: "availability",
+  health: "availability",
+  uptime: "availability",
+  estacoes: "availability",
+  estações: "availability",
 };
 
 const WEATHER_CODE_DESCRIPTIONS: Record<number, string> = {
@@ -464,6 +527,114 @@ export function buildReportFromTelemetry(
     filters.fromIso ??
     new Date(new Date(defaultTo).getTime() - 7 * 86_400_000).toISOString();
 
+  if (filters.reportType === "availability") {
+    const propertyNameMap = new Map<number, string>(
+      sources.properties.map((p) => [p.id, p.name]),
+    );
+    const scopedStations = sources.stations.filter((station) => {
+      if (filters.stationId && station.id !== filters.stationId) return false;
+      if (filters.propertyId && station.property_id !== filters.propertyId) {
+        return false;
+      }
+      return true;
+    });
+
+    const fromMs = new Date(defaultFrom).getTime();
+    const toMs = new Date(defaultTo).getTime();
+    const totalMinutes = roundToTwo(Math.max(0, toMs - fromMs) / 60_000);
+
+    const stationItems: StationAvailabilityItem[] = scopedStations.map(
+      (station) => {
+        const stationSensors = new Set(
+          sources.sensors
+            .filter((s) => s.station_id === station.id)
+            .map((s) => s.id),
+        );
+        const totalReadings = sources.readings.filter((r) =>
+          stationSensors.has(r.sensor_id),
+        ).length;
+        const activeAlerts = sources.triggeredAlerts.filter(
+          (a) =>
+            !a.acknowledged_at &&
+            sources.alertRules.some(
+              (rule) =>
+                rule.id === a.alert_config_id &&
+                stationSensors.has(rule.sensor_id),
+            ),
+        ).length;
+        const hasComm = Boolean(station.last_communication_at);
+        const currentStatus: StationAvailabilityStatus = !hasComm
+          ? "Offline"
+          : activeAlerts > 0
+            ? "Com alerta"
+            : "Online";
+        const isOnline = currentStatus === "Online";
+        const isAlert = currentStatus === "Com alerta";
+
+        return {
+          station_id: station.id,
+          station_name: station.name,
+          property_id: station.property_id,
+          property_name:
+            propertyNameMap.get(station.property_id) ??
+            `Propriedade #${station.property_id}`,
+          current_status: currentStatus,
+          last_communication_at: station.last_communication_at ?? null,
+          total_readings: totalReadings,
+          total_occurrences: 0,
+          communication_failures: 0,
+          out_of_range_occurrences: 0,
+          total_alerts: activeAlerts,
+          online_minutes: isOnline ? totalMinutes : 0,
+          offline_minutes: !isOnline && !isAlert ? totalMinutes : 0,
+          alert_minutes: isAlert ? totalMinutes : 0,
+          online_percentage: isOnline ? 100 : 0,
+          offline_percentage: !isOnline && !isAlert ? 100 : 0,
+          alert_percentage: isAlert ? 100 : 0,
+        };
+      },
+    );
+
+    const onlineCount = stationItems.filter(
+      (s) => s.current_status === "Online",
+    ).length;
+    const offlineCount = stationItems.filter(
+      (s) => s.current_status === "Offline",
+    ).length;
+    const alertCount = stationItems.filter(
+      (s) => s.current_status === "Com alerta",
+    ).length;
+
+    return {
+      report_type: "availability",
+      generated_at: generatedAt,
+      period: { from: defaultFrom, to: defaultTo },
+      station: stationObj ? { id: stationObj.id, name: stationObj.name } : null,
+      property: propertyObj
+        ? { id: propertyObj.id, name: propertyObj.name }
+        : null,
+      summary: {
+        total_stations: stationItems.length,
+        online_stations: onlineCount,
+        offline_stations: offlineCount,
+        alert_stations: alertCount,
+        avg_online_percentage:
+          stationItems.length > 0
+            ? roundToTwo(
+                stationItems.reduce((acc, s) => acc + s.online_percentage, 0) /
+                  stationItems.length,
+              )
+            : 0,
+        total_readings: stationItems.reduce(
+          (acc, s) => acc + s.total_readings,
+          0,
+        ),
+        total_occurrences: 0,
+      },
+      stations: stationItems,
+    };
+  }
+
   if (filters.reportType === "forecast") {
     const targetStation = stationObj ??
       sources.stations[0] ?? {
@@ -711,6 +882,9 @@ export function isReportEmpty(
   if (report.report_type === "forecast") {
     return report.days.length === 0;
   }
+  if (report.report_type === "availability") {
+    return report.stations.length === 0;
+  }
   return report.alerts.length === 0;
 }
 
@@ -770,6 +944,18 @@ export function computeReportSummaryMetrics(
           : "—",
       tertiaryMetricLabel: "Chuva Acumulada Prevista",
       tertiaryMetricValue: `${totalRain.toFixed(1)} mm`,
+    };
+  }
+
+  if (report.report_type === "availability") {
+    return {
+      totalItems: report.summary.total_stations,
+      primaryMetricLabel: "Estações Monitoradas",
+      primaryMetricValue: String(report.summary.total_stations),
+      secondaryMetricLabel: "Disponibilidade Média",
+      secondaryMetricValue: `${report.summary.avg_online_percentage.toFixed(1)}%`,
+      tertiaryMetricLabel: "Ocorrências / Leituras",
+      tertiaryMetricValue: `${report.summary.total_occurrences} / ${report.summary.total_readings}`,
     };
   }
 
@@ -849,6 +1035,48 @@ export function buildReportCsv(
         escapeCsvCell(d.precipitation_probability),
         escapeCsvCell(d.wind_speed_max_kmh),
         escapeCsvCell(d.weather_description),
+      ].join(";"),
+    );
+    return [headers.join(";"), ...rows].join("\n");
+  }
+
+  if (report.report_type === "availability") {
+    const headers = [
+      "ID Estação",
+      "Estação",
+      "Propriedade",
+      "Status Atual",
+      "Última Comunicação",
+      "Total de Leituras",
+      "Ocorrências/Falhas",
+      "Falhas de Comunicação",
+      "Fora de Faixa",
+      "Alertas no Período",
+      "Tempo Online (min)",
+      "Tempo Offline (min)",
+      "Tempo em Alerta (min)",
+      "Online (%)",
+      "Offline (%)",
+      "Com Alerta (%)",
+    ];
+    const rows = report.stations.map((s) =>
+      [
+        escapeCsvCell(s.station_id),
+        escapeCsvCell(s.station_name),
+        escapeCsvCell(s.property_name),
+        escapeCsvCell(s.current_status),
+        escapeCsvCell(s.last_communication_at ?? "Sem comunicação"),
+        escapeCsvCell(s.total_readings),
+        escapeCsvCell(s.total_occurrences),
+        escapeCsvCell(s.communication_failures),
+        escapeCsvCell(s.out_of_range_occurrences),
+        escapeCsvCell(s.total_alerts),
+        escapeCsvCell(s.online_minutes),
+        escapeCsvCell(s.offline_minutes),
+        escapeCsvCell(s.alert_minutes),
+        escapeCsvCell(s.online_percentage),
+        escapeCsvCell(s.offline_percentage),
+        escapeCsvCell(s.alert_percentage),
       ].join(";"),
     );
     return [headers.join(";"), ...rows].join("\n");
@@ -958,6 +1186,7 @@ const REPORT_TYPE_SLUGS: Record<CanonicalReportType, string> = {
   history: "historico",
   forecast: "previsao",
   alerts: "alertas",
+  availability: "disponibilidade",
 };
 
 /** Gera o nome padronizado do arquivo preservando tipo, escopo e período filtrado. */
@@ -1053,6 +1282,45 @@ export function buildReportJson(report: GeneratedReport): string {
     return JSON.stringify(
       {
         report_type: "forecast",
+        generated_at: report.generated_at,
+        filters,
+        total_records: data.length,
+        data,
+      },
+      null,
+      2,
+    );
+  }
+
+  if (report.report_type === "availability") {
+    const data = [...report.stations]
+      .sort(
+        (a, b) =>
+          a.station_name.localeCompare(b.station_name) ||
+          a.station_id - b.station_id,
+      )
+      .map((s) => ({
+        "ID Estação": s.station_id,
+        Estação: s.station_name,
+        Propriedade: s.property_name,
+        "Status Atual": s.current_status,
+        "Última Comunicação": s.last_communication_at ?? "Sem comunicação",
+        "Total de Leituras": s.total_readings,
+        "Ocorrências/Falhas": s.total_occurrences,
+        "Falhas de Comunicação": s.communication_failures,
+        "Fora de Faixa": s.out_of_range_occurrences,
+        "Alertas no Período": s.total_alerts,
+        "Tempo Online (min)": s.online_minutes,
+        "Tempo Offline (min)": s.offline_minutes,
+        "Tempo em Alerta (min)": s.alert_minutes,
+        "Online (%)": s.online_percentage,
+        "Offline (%)": s.offline_percentage,
+        "Com Alerta (%)": s.alert_percentage,
+      }));
+
+    return JSON.stringify(
+      {
+        report_type: "availability",
         generated_at: report.generated_at,
         filters,
         total_records: data.length,

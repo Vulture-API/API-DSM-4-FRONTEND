@@ -155,7 +155,7 @@ export function ReportsPage() {
       <PageHeader
         eyebrow="Monitoramento e Inteligência"
         title="Relatórios Meteorológicos"
-        description="Selecione a modalidade de relatório, defina os filtros de escopo e consulte indicadores consolidados de telemetria, previsão e alertas."
+        description="Selecione a modalidade de relatório, defina os filtros de escopo e consulte indicadores consolidados de telemetria, previsão, alertas e disponibilidade das estações."
       />
 
       <ReportTypeSelector

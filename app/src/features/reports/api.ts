@@ -121,6 +121,36 @@ export const reportsApi = {
       });
     }
 
+    if (filters.reportType === "availability") {
+      const startUnix = filters.fromIso
+        ? Math.floor(new Date(filters.fromIso).getTime() / 1000)
+        : undefined;
+      const endUnix = filters.toIso
+        ? Math.floor(new Date(filters.toIso).getTime() / 1000)
+        : undefined;
+      const [readingsPage, alertRules, pendingPage] = await Promise.all([
+        readingsApi.list({
+          start_unix_time: startUnix,
+          end_unix_time: endUnix,
+          page: 1,
+          limit: 100,
+        }),
+        alertsApi.rules(),
+        alertsApi.triggered(false, 1, 100),
+      ]);
+
+      return buildReportFromTelemetry(filters, {
+        stations,
+        properties,
+        sensors,
+        sensorTypes,
+        readings: readingsPage.data,
+        forecast: null,
+        alertRules,
+        triggeredAlerts: pendingPage.data,
+      });
+    }
+
     const startUnix = filters.fromIso
       ? Math.floor(new Date(filters.fromIso).getTime() / 1000)
       : undefined;
